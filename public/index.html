@@ -93,6 +93,7 @@
           <div class="panel-actions">
             <button class="mini-btn" id="btn-sample" title="Isi dengan contoh dikte untuk mencoba">Contoh</button>
             <button class="mini-btn" id="btn-clear" title="Bersihkan transkrip">Bersihkan</button>
+            <button class="mini-btn flag-btn" id="btn-flag-raw" title="Tandai kosakata yang dipilih → review nanti (Ctrl+Shift+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>Tandai</button>
             <button class="mini-btn" id="btn-copy-raw" title="Salin transkrip mentah">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
               Salin
@@ -118,6 +119,7 @@
           <h2><span class="panel-step step-ai">2</span>Hasil Rapi <span class="sparkle">✦</span></h2>
           <div class="panel-actions">
             <span class="provider-badge" id="provider-badge" hidden>Otak Lokal</span>
+            <button class="mini-btn flag-btn" id="btn-flag-result" title="Tandai kosakata yang dipilih → review nanti (Ctrl+Shift+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>Tandai</button>
             <button class="mini-btn" id="btn-copy-result" title="Salin hasil akhir">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
               Salin
@@ -170,6 +172,16 @@
       <div class="mode-list" id="mode-list" role="radiogroup" aria-label="Pilih mode tulisan"></div>
     </div>
 
+    <!-- Kosakata Saya -->
+    <div class="card rail-card vocab-rail-card">
+      <div class="history-head">
+        <h3 class="rail-title">📖 Kosakata Saya</h3>
+        <span class="vocab-total" id="vocab-total">0</span>
+      </div>
+      <p class="vocab-rail-desc">Ketemu istilah asing — <em>minterm? maxterm?</em> — tandai dengan ⚑, pelajari artinya, dan biarkan otak ikut mempelajarinya.</p>
+      <button class="btn-secondary vocab-open-btn" id="btn-open-vocab">Kelola Kamus &amp; Review<span class="review-badge" id="vocab-review-badge" hidden>0</span></button>
+    </div>
+
     <!-- Riwayat -->
     <div class="card rail-card history-card">
       <div class="history-head">
@@ -184,7 +196,7 @@
 
 <footer class="foot">
   <span>🔒 Audio &amp; teks diproses di perangkatmu — kecuali kamu mengaktifkan API online di Pengaturan.</span>
-  <span class="foot-right"><kbd>Spasi</kbd> bicara · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> rapikan · <kbd>Esc</kbd> tutup pengaturan</span>
+  <span class="foot-right"><kbd>Spasi</kbd> bicara · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> rapikan · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> tandai kata · <kbd>Esc</kbd> tutup jendela</span>
 </footer>
 
 <!-- ═══════════ MODAL PENGATURAN ═══════════ -->
@@ -267,6 +279,80 @@
       <div class="danger-zone">
         <button class="btn-ghost-danger" id="btn-wipe-keys">Hapus semua API key tersimpan</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="vocab-modal" hidden role="dialog" aria-modal="true" aria-labelledby="vocab-title">
+  <div class="modal card vocab-modal">
+    <header class="modal-head">
+      <h2 id="vocab-title">📖 Kamus &amp; Review Kosakata</h2>
+      <button class="icon-btn" id="btn-close-vocab" aria-label="Tutup kamus">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </header>
+
+    <div class="vocab-tabs" role="tablist" aria-label="Bagian kamus">
+      <button class="vocab-tab active" data-tab="review" role="tab" aria-selected="true">Perlu Review <span class="tab-count" id="tab-count-review">0</span></button>
+      <button class="vocab-tab" data-tab="dict" role="tab" aria-selected="false">Kamus Saya <span class="tab-count" id="tab-count-dict">0</span></button>
+      <button class="vocab-tab" data-tab="pack" role="tab" aria-selected="false">Paket CS Degree</button>
+    </div>
+
+    <div class="modal-body vocab-body">
+
+      <!-- TAB 1 · Review -->
+      <section class="vocab-pane" id="pane-review" role="tabpanel">
+        <p class="pane-hint">Istilah yang kamu tandai (atau yang terdeteksi <code>[kurang jelas]</code> di hasil AI) menunggu artinya. Setelah disimpan ke kamus, otak mengenalinya selamanya — saat STT maupun penyuntingan.</p>
+        <div class="review-list" id="review-list"></div>
+        <div class="vocab-empty" id="review-empty">Belum ada kosakata menunggu review.<br><span>Blok kata di panel teks → klik <strong>⚑ Tandai</strong> (atau <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>).</span></div>
+      </section>
+
+      <!-- TAB 2 · Kamus -->
+      <section class="vocab-pane" id="pane-dict" role="tabpanel" hidden>
+        <div class="dict-toolbar">
+          <input type="text" class="dict-search" id="dict-search" placeholder="Cari kosakata… (mis. minterm)" aria-label="Cari kosakata">
+          <div class="dict-actions">
+            <button class="mini-btn" id="btn-export-vocab" title="Unduh kamus sebagai JSON">Ekspor</button>
+            <button class="mini-btn" id="btn-import-vocab" title="Impor kamus JSON">Impor</button>
+            <input type="file" id="import-vocab-file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <div class="dict-list" id="dict-list"></div>
+        <div class="vocab-empty" id="dict-empty">Kamus masih kosong.<br><span>Muat <strong>Paket CS Degree</strong>, atau tandai kata-kata dari hasil dikte kamu sendiri.</span></div>
+        <div class="dict-foot">
+          <span class="dict-count" id="dict-count">0 istilah tersimpan</span>
+          <button class="btn-ghost-danger" id="btn-clear-vocab">Hapus semua kamus</button>
+        </div>
+      </section>
+
+      <!-- TAB 3 · Paket CS -->
+      <section class="vocab-pane" id="pane-pack" role="tabpanel" hidden>
+        <div class="pack-card">
+          <div class="pack-badge">🎓 CS DEGREE</div>
+          <h3>Ilmu Komputer &amp; Matematika Diskrit</h3>
+          <p>±257 istilah inti CS degree ber-arti Indonesia: logika informatika (<em>minterm, maxterm, Karnaugh map, De&nbsp;Morgan, DNF, CNF</em>), struktur data, algoritma, sistem operasi, basis data (<em>ACID, BCNF</em>), jaringan, OOP, arsitektur komputer, AI/ML, keamanan, dan rekayasa perangkat lunak.</p>
+          <p class="pack-note">Paket ini <strong>selalu aktif</strong> di otak (perbaikan ejaan &amp; kapitalisasi istilah). Impor ke kamus kamu untuk mereview artinya dan menjadikannya milik pribadimu — bisa dicari, diedit, diekspor.</p>
+          <div class="pack-actions">
+            <button class="btn-primary pack-import-btn" id="btn-import-cs-pack">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              Muat paket (±257 istilah)
+            </button>
+            <button class="mini-btn" id="btn-download-pack">Unduh JSON</button>
+          </div>
+        </div>
+
+        <div class="pack-aside">
+          <h4>🧠 Cara SuaraTeks “belajar”</h4>
+          <ol>
+            <li><strong>Whisper biasing</strong> — istilah kamus kamu dikirim sebagai <code>prompt</code> ke Whisper saat transkripsi. ASR jadi jauh lebih mungkin menangkap istilah persis (bukan “min term”).</li>
+            <li><strong>Perbaikan kontekstual offline</strong> — varian salah dengar dipetakan ke istilah baku + kapitalisasi akronim (dnf → DNF).</li>
+            <li><strong>Otak LLM</strong> — kamusmu disuntikkan ke instruksi editor; ia mengerti maksud istilah dalam kalimatmu.</li>
+            <li><strong>Review berkelanjutan</strong> — kata yang kamu tandai &amp; ajarkan tersimpan permanen di perangkat ini.</li>
+          </ol>
+          <p class="pack-fine"><strong>Perlu fine-tuning sungguhan?</strong> Untuk sebagian besar kasus tidak. Kalau mau, sumber data publik: <strong>Mozilla Common Voice</strong> (subset <code>id</code>, CC0) + dataset sintetis; fine-tune <code>whisper-large-v3</code> dengan LoRA (GPU ≥24&nbsp;GB). Detail ada di README — langkah praktisnya singkat.</p>
+        </div>
+      </section>
+
     </div>
   </div>
 </div>

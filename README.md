@@ -16,6 +16,8 @@
 | 🇮🇩🇬🇧 **Bilingual presisi tinggi** | Dioptimalkan untuk Indonesia & Inggris, termasuk **code-switching** (campur ID–EN yang umum dipakai programmer/profesional Indonesia) dan **slang gaul** |
 | 🪄 **5 mode tulisan** | Rapi · Formal · Profesional · Ringkas · Poin-poin |
 | 🔍 **Diff highlight** | Kata yang diubah otak di-highlight — kamu melihat <em>apa yang diperbaiki</em>, bukan sekadar hasilnya |
+| 🎓 **257 istilah CS Degree** | Matematika diskrit & logika informatika (minterm, maxterm, Karnaugh map, De Morgan, DNF/CNF…) sampai jaringan, DB, OS & ML — sudah ditanam di otak |
+| 📖 **Kamus pribadi + review** | Tandai istilah asing (⚑ / Ctrl+Shift+K) → review → ajarkan artinya → selamanya dipakai otak saat STT & editing. Ala Wispr Flow, tapi transparan |
 | 📝 **Perintah suara** | Ucapkan "titik", "koma", "baris baru", "paragraf baru", "tanda tanya"… langsung jadi tanda baca |
 | 🕓 **Riwayat & ekspor** | 30 hasil terakhir tersimpan lokal; salin 1-klik; unduh `.txt` |
 | 🔒 **Privat secara default** | Audio & teks diproses lokal. API key tersimpan hanya di localStorage browser dan diteruskan ke penyedia pilihanmu — server tidak mencatat apa pun |
@@ -50,14 +52,45 @@ cp .env.example .env   # lalu isi
 
 ---
 
+## 🎓 Kosakata Teknis CS Degree & Kamus Pribadi
+
+**Situasi:** STT generik sering salah dengar istilah teknis — "minterm" jadi "min term", "maxterm" jadi "max term", "Dijkstra" jadi "dijkastra", "DNF" jadi "dnf" (kecil). Solusi SuaraTeks:
+
+1. **Paket CS Degree bawaan** (`lib/cs-vocab.js`, ±257 istilah) — matematika diskrit & logika informatika, struktur data, algoritma, OS, basis data, jaringan, OOP, arsitektur, AI/ML, keamanan, rekayasa perangkat lunak. Termasuk **varian salah dengar** → istilah baku ("k map" → "Karnaugh map", "de morgan" → "De Morgan") dan kapitalisasi akronim (dnf → DNF, bcnf → BCNF). Selalu aktif, nol konfigurasi.
+2. **Whisper biasing** — istilah kamus kamu dikirim sebagai `prompt` ke Whisper saat transkripsi. Inilah teknik yang dipakai Wispr Flow: ASR jauh lebih mungkin menangkap istilah persis, tanpa fine-tuning.
+3. **Kamus pribadi + review** (menu 📖 di aplikasi) — temukan istilah asing saat kerja/kuliah → klik **⚑ Tandai** (atau `Ctrl+Shift+K`) → isi artinya saat luang → tersimpan permanen di perangkat. Varian salah dengar yang kamu catat ikut dipetakan ke istilah baku. Bisa **ekspor/impor JSON** untuk dicadangkan atau dibagikan.
+4. **Segmen `[kurang jelas]`** hasil AI otomatis dilambangkan sebagai antrean review juga.
+
+### Apakah otak perlu "training" sungguhan?
+
+**Untuk kasus harian (termasuk CS degree & slang): tidak.** Yang efektif adalah *konteks*, bukan bobot model:
+
+| Teknik | Yang dipakai SuaraTeks | Setara fine-tuning? |
+|---|---|---|
+| Whisper `prompt` biasing | ✅ Ya — kamus kamu + istilah CS | Tidak, tapi sering hasilnya mirip untuk kosakata |
+| Perbaikan pasca-ASR (lexicon) | ✅ Ya — ~560 varian istilah + slang | Bukan training, tapi inilah yang menutup 80–90% kasus |
+| LLM dengan kamus disuntikkan | ✅ Ya — arti istilah ikut ke instruksi editor | Setara few-shot; bersifat per-request |
+| Kamus pribadi yang tumbuh | ✅ Ya — makin dipakai makin paham | Ini "pembelajaran" versi Wispr Flow juga |
+
+**Kalau kamu memang ingin fine-tune Whisper** (mis. untuk rapat dengan istilah internal yang sangat spesifik, atau akurasi maksimum di luar negeri):
+
+1. Ambil **Common Voice** subset Indonesia: `mozilla.org/commonvoice` → unduh dataset `id` (CC0, gratis) — saat ini ratusan jam ujaran Indonesia. Lengkapi dengan data sintetis (TTS) untuk istilah spesifikmu.
+2. Pakai **LoRA / PEFT** di atas `whisper-large-v3` (Hugging Face `openai/whisper-large-v3`), GPU ≥ 24 GB (atau Colab Pro), ~50–300 jam audio hasilnya sudah terasa.
+3. Tools: `huggingface/transformers` + `peft` + `datasets`; evaluasi dengan WER (word error rate) di hold-out set.
+4. Alternatif tanpa GPU: pakai endpoint Whisper komersial + prompt panjang (yang sudah dilakukan app ini) — biayanya jauh lebih murah daripada training.
+
+**Sumber data lain untuk memperluas kamus:** [Common Voice](https://commonvoice.mozilla.org/) (CC0), [OpenSLR Indonesia](https://openslr.org/) (bebas lisensi penelitian), glosarium KBBI & istilah informatika (Kominfo) untuk ejaan baku Indonesia, dan paper/seri buku "Introduction to…" untuk istilah CS.
+
 ## 🧠 Cara Kerja Otak Dua Lapis
 
 ```
-        ┌─────────────┐     ┌──────────────┐     ┌─────────────────────┐
-Suara → │  STT engine │ →  │ Transkrip    │ →  │ Otak penyunting     │ → Teks final
-        └─────────────┘     │ mentah (raw) │     └─────────────────────┘
-        Web Speech /        └──────────────┘       1. Otak Lokal (offline)
-        Whisper API                               2. Otak LLM (opsional)
+        ┌─────────────────────┐     ┌──────────────┐     ┌─────────────────────────┐
+Suara → │ STT engine          │ →  │ Transkrip    │ →  │ Otak penyunting +       │ → Teks final
+        └─────────────────────┘     │ mentah (raw) │     │ kamus personal & paket  │
+        Web Speech /                └──────────────┘     │ CS Degree (257 istilah) │
+        Whisper + biasing prompt                         └─────────────────────────┘
+        dari kamus                                       1. Otak Lokal (offline)
+                                                         2. Otak LLM (opsional)
 ```
 
 **Otak Lokal** (`lib/brain.js` + `lib/lexicon.js`) — pipeline kontekstual:
@@ -88,10 +121,13 @@ Contoh hasil otak lokal (mentah → rapi):
 |---|---|---|
 | `/api/health` | GET | Status server + key yang terkonfigurasi |
 | `/api/improve` | POST `{text, mode, brain?}` | Rapikan teks. `brain.provider`: `local` \| `llm` (`apiKey`, `baseUrl`, `model`, `name`). Fallback otomatis ke lokal bila LLM gagal |
-| `/api/transcribe` | POST audio (raw body) | STT Whisper. Header: `x-stt-provider: openai\|groq\|custom`, `x-api-key`, `x-base-url`, `x-stt-model`, `x-language: id\|en` (kosong = auto) |
+| `/api/transcribe` | POST audio (raw body) | STT Whisper. Header: `x-stt-provider: openai\|groq\|custom`, `x-api-key`, `x-base-url`, `x-stt-model`, `x-language: id\|en` (kosong = auto), `x-vocab: minterm,maxterm,…` (biasing) |
+| `/api/vocab/pack` | GET | Paket CS Degree (±257 istilah, JSON) untuk diimpor ke kamus pribadi |
 | `/api/test-brain` | POST `{brain}` | Uji koneksi otak LLM |
 
 Mode valid: `rapi` · `formal` · `profesional` · `ringkas` · `poin`
+
+Body `/api/improve` menerima `vocab: [{term, meaning?, variants?[]}]` (maks 200 entri) — istilah ini di-apply ke otak lokal (varian→term) dan disuntikkan ke instruksi otak LLM.
 
 ---
 
@@ -102,8 +138,10 @@ Mode valid: `rapi` · `formal` · `profesional` · `ringkas` · `poin`
 ├── lib/
 │   ├── brain.js         # Otak Lokal — pipeline korektor kontekstual
 │   ├── lexicon.js       # Kamus slang ID/EN + istilah teknis + cues segmentasi
-│   ├── stt.js           # Proxy Whisper (OpenAI / Groq / OpenAI-compatible)
-│   └── llm.js           # Otak LLM + system prompt editor bilingual
+│   ├── cs-vocab.js      # Paket 257 istilah CS Degree + varian ASR
+│   ├── vocab.js         # Sanitasi & util kamus personal pengguna
+│   ├── stt.js           # Proxy Whisper (OpenAI / Groq / OpenAI-compatible) + prompt biasing
+│   └── llm.js           # Otak LLM + system prompt editor bilingual + suntik kamus
 ├── public/              # Frontend SPA (tanpa build step)
 │   ├── index.html
 │   ├── css/style.css
@@ -138,7 +176,9 @@ npm test
 ## 🗺️ Roadmap
 
 - [ ] Streaming STT (kata muncul selagi bicara, latensi < 300 ms via Groq WebSocket)
-- [ ] Kamus istilah pribadi (nama proyek/produk disimpan pengguna)
+- [x] Kamus istilah pribadi + review kosakata (⚑ / Ctrl+Shift+K) + ekspor/impor JSON
+- [x] Paket kosakata CS Degree (257 istilah matematika diskrit & informatika)
+- [ ] Kamus istilah kolaboratif tim (share antar anggota tim, self-hosted)
 - [ ] Deteksi bahasa otomatis per-kalimat yang lebih akurat
 - [ ] Export ke Markdown / Notion / Google Docs
 - [ ] Mode konferensi (diarization 2+ pembicara)
