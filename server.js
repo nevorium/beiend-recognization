@@ -9,6 +9,8 @@ const express = require('express');
 const { improveLocal } = require('./lib/brain');
 const { improveWithLLM } = require('./lib/llm');
 const { transcribe } = require('./lib/stt');
+const { CS_ENTRIES } = require('./lib/cs-vocab');
+const { sanitizeVocab } = require('./lib/vocab');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8787;
@@ -57,6 +59,7 @@ app.get('/api/health', (req, res) => {
 app.post('/api/improve', json, async (req, res) => {
   try {
     const { text, mode = 'rapi', brain = {} } = req.body || {};
+    const vocab = sanitizeVocab(req.body && req.body.vocab);
     if (typeof text !== 'string' || !text.trim()) {
       return res.status(400).json({ error: 'Teks kosong.' });
     }
@@ -67,7 +70,7 @@ app.post('/api/improve', json, async (req, res) => {
     const provider = brain.provider === 'llm' ? 'llm' : 'local';
 
     if (provider === 'local') {
-      return res.json(improveLocal(text, { mode: safeMode }));
+      return res.json(improveLocal(text, { mode: safeMode, vocab }));
     }
 
     // provider LLM — coba, fallback ke lokal bila gagal (dengan peringatan)
@@ -76,10 +79,11 @@ app.post('/api/improve', json, async (req, res) => {
         text,
         mode: safeMode,
         config: { apiKey: brain.apiKey, baseUrl: brain.baseUrl, model: brain.model, name: brain.name },
+        vocab,
       });
       return res.json({ ...out, mode: safeMode });
     } catch (err) {
-      const fallback = improveLocal(text, { mode: safeMode });
+      const fallback = improveLocal(text, { mode: safeMode, vocab });
       return res.json({
         ...fallback,
         provider: 'lokal',
@@ -121,6 +125,7 @@ app.post('/api/transcribe', rawAudio, async (req, res) => {
       {
         provider,
         apiKey: req.header('x-api-key') || null,
+        vocab: (req.header('x-vocab') || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 150),
         baseUrl: req.header('x-base-url') || null,
         model: req.header('x-stt-model') || null,
         language: req.header('x-language') || null,
@@ -131,6 +136,15 @@ app.post('/api/transcribe', rawAudio, async (req, res) => {
     console.error('[transcribe]', err.message);
     res.status(err.status || 502).json({ error: err.message || 'Transkripsi gagal.', code: err.code || 'STT_ERROR' });
   }
+});
+
+// ── Paket kosakata CS Degree (untuk diimpor ke kamus personal) ─────────────
+app.get('/api/vocab/pack', (req, res) => {
+  res.json({
+    name: 'CS Degree — Ilmu Komputer & Matematika Diskrit',
+    description: '±257 istilah inti CS degree dengan arti Bahasa Indonesia: logika informatika, struktur data, algoritma, sistem operasi, basis data, jaringan, OOP, arsitektur, AI/ML, keamanan, dan rekayasa perangkat lunak.',
+    entries: CS_ENTRIES.map(([term, meaning, variants]) => ({ term, meaning, variants, source: 'cs-pack' })),
+  });
 });
 
 // ── 404 untuk API, sisanya biarkan static handler ───────────────────────────

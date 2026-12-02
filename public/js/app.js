@@ -245,6 +245,9 @@ function sttHeaders() {
   if (settings.stt.baseUrl) h['x-base-url'] = settings.stt.baseUrl;
   if (settings.stt.model) h['x-stt-model'] = settings.stt.model;
   if (settings.lang !== 'auto') h['x-language'] = settings.lang; // whisper: auto-detect bila tidak diisi
+  // kirim kamus pengguna → Whisper biasing (prompt)
+  const terms = vocab.entries.map(e => e.term).filter(t => t.length <= 40).slice(0, 150).join(',');
+  if (terms) h['x-vocab'] = terms;
   return h;
 }
 
@@ -437,7 +440,7 @@ async function improveText(opts) {
     const resp = await fetch('/api/improve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: raw, mode: settings.mode, brain: currentBrainPayload() }),
+      body: JSON.stringify({ text: raw, mode: settings.mode, brain: currentBrainPayload(), vocab: vocab.entries.map(({ term, meaning, variants }) => ({ term, meaning, variants })) }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
@@ -512,6 +515,9 @@ function renderResult(data, raw) {
   }
 
   if (data.warning) { warnBanner.hidden = false; warnBanner.textContent = data.warning; }
+
+  // auto-tandai segmen yang AI tandai sebagai kurang jelas
+  autoFlagUnclearSegments(corrected);
 
   // notes
   if (Array.isArray(data.notes) && data.notes.length) {
@@ -737,7 +743,8 @@ function isEditableTarget(el) {
   return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !modal.hidden) { closeSettings(); return; }
+  if (e.key === 'Escape') { if (!vocabModal.hidden) { closeVocab(); return; } if (!modal.hidden) { closeSettings(); return; } }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); flagSelection(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); improveText(); return; }
   if (e.code === 'Space' && !isEditableTarget(e.target) && modal.hidden) { e.preventDefault(); toggleMic(); }
 });
@@ -777,3 +784,241 @@ if (sampleBtn) sampleBtn.addEventListener('click', () => {
     toast('Browser ini tidak punya Web Speech — untuk STT gratis, gunakan Chrome/Edge, atau Whisper API (Pengaturan).', 6000);
   }
 })();
+
+// ═══════════════════════════════════════════════════════════════
+//  Kosakata Saya — tandai, review, ajarkan ke otak (ala Wispr Flow)
+// ═══════════════════════════════════════════════════════════════
+const VOCAB_KEY = 'suarateks.vocab.v1';
+
+function loadVocab() {
+  try {
+    const v = JSON.parse(localStorage.getItem(VOCAB_KEY) || 'null');
+    if (v && Array.isArray(v.entries)) return { entries: v.entries, pending: Array.isArray(v.pending) ? v.pending : [] };
+  } catch { /* rusak → mulai kosong */ }
+  return { entries: [], pending: [] };
+}
+let vocab = loadVocab();
+function saveVocab() {
+  try { localStorage.setItem(VOCAB_KEY, JSON.stringify(vocab)); } catch { toast('Kuota localStorage penuh — ekspor kamus dulu (JSON)'); }
+}
+const normTerm = (t) => String(t).trim().toLowerCase();
+const vocabKeySet = () => new Set([...vocab.entries, ...vocab.pending].map(e => normTerm(e.term)));
+
+/** Tambah ke antrean review. Kembalikan true bila benar-benar ditambahkan. */
+function addPendingVocab(term, source) {
+  const t = String(term || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!t) return false;
+  if (vocabKeySet().has(normTerm(t))) return false;
+  vocab.pending.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), term: t, source: source || 'manual', addedAt: Date.now() });
+  saveVocab();
+  refreshVocabUI();
+  return true;
+}
+
+/** Gabung daftar entri ke kamus (dedupe per term). Return jumlah ditambahkan. */
+function addEntriesToDict(list, source) {
+  const known = vocabKeySet();
+  let added = 0;
+  for (const raw of list || []) {
+    const term = String(raw?.term || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!term) continue;
+    const key = normTerm(term);
+    if (known.has(key)) continue;
+    known.add(key);
+    const variants = Array.isArray(raw?.variants) ? raw.variants.map(v => String(v).trim()).filter(Boolean).slice(0, 8) : [];
+    vocab.entries.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      term, meaning: String(raw?.meaning || '').trim().slice(0, 200), variants,
+      source: raw?.source || source || 'manual', addedAt: Date.now(),
+    });
+    added++;
+  }
+  saveVocab();
+  refreshVocabUI();
+  return added;
+}
+
+// ─── Referensi elemen vocab ───
+const vocabModal = $('#vocab-modal');
+const reviewList = $('#review-list');
+const reviewEmpty = $('#review-empty');
+const dictList = $('#dict-list');
+const dictEmpty = $('#dict-empty');
+const dictSearch = $('#dict-search');
+
+function openVocab() { refreshVocabUI(); vocabModal.hidden = false; document.body.style.overflow = 'hidden'; }
+function closeVocab() { vocabModal.hidden = true; document.body.style.overflow = ''; }
+
+// ─── Tandai seleksi teks ───
+function flagSelection() {
+  const sel = window.getSelection();
+  const t = sel ? sel.toString().trim() : '';
+  if (!t) { toast('Blok kata di teks dulu (klik & seret), lalu klik ⚑ Tandai.'); return; }
+  const clean = t.replace(/\s+/g, ' ');
+  if (clean.length > 80) { toast('Terlalu panjang — tandai satu istilah saja (maks 80 karakter).'); return; }
+  const added = addPendingVocab(clean, 'manual');
+  toast(added ? ('⚑ Ditandai: “' + clean + '” — isi artinya di 📖 Kosakata') : ('“' + clean + '” sudah ada di kamus atau antrean review'));
+}
+
+// ─── Render antrean review ───
+const SOURCE_LABEL = { manual: 'dari seleksi', asr: 'deteksi AI', llm: 'deteksi AI' };
+function renderReview() {
+  reviewList.innerHTML = '';
+  reviewEmpty.style.display = vocab.pending.length ? 'none' : 'block';
+  for (const item of vocab.pending) {
+    const row = document.createElement('div');
+    row.className = 'review-item';
+    row.dataset.id = item.id;
+    row.innerHTML =
+      '<div class="review-term"><span>' + escapeHTML(item.term) + '</span><span class="review-src">' + escapeHTML(SOURCE_LABEL[item.source] || 'manual') + '</span></div>' +
+      '<input type="text" class="rv-meaning" placeholder="Tulis arti singkat… (mis. \u201Csuku hasil kali semua literal\u201D)" aria-label="Arti">' +
+      '<input type="text" class="rv-variants" placeholder="Varian salah dengar, pisah koma — opsional (mis. min term, min-terms)" aria-label="Varian ASR">' +
+      '<div class="review-actions"><button class="btn-secondary rv-save">Simpan ke Kamus</button><button class="mini-btn danger rv-discard">Buang</button></div>';
+    row.querySelector('.rv-save').addEventListener('click', () => {
+      const meaning = row.querySelector('.rv-meaning').value.trim();
+      const variants = row.querySelector('.rv-variants').value.split(',').map(v => v.trim()).filter(Boolean).slice(0, 8);
+      vocab.entries.push({ id: item.id, term: item.term, meaning, variants, source: item.source, addedAt: Date.now() });
+      vocab.pending = vocab.pending.filter(p => p.id !== item.id);
+      saveVocab(); refreshVocabUI();
+      toast('✓ “' + item.term + '” tersimpan di kamus');
+    });
+    row.querySelector('.rv-discard').addEventListener('click', () => {
+      vocab.pending = vocab.pending.filter(p => p.id !== item.id);
+      saveVocab(); refreshVocabUI();
+    });
+    reviewList.appendChild(row);
+  }
+}
+
+// ─── Render kamus ───
+function renderDict() {
+  const q = (dictSearch?.value || '').trim().toLowerCase();
+  const items = vocab.entries.filter(e => !q || e.term.toLowerCase().includes(q) || (e.meaning || '').toLowerCase().includes(q));
+  dictList.innerHTML = '';
+  dictEmpty.style.display = vocab.entries.length ? 'none' : 'block';
+  dictSearch.style.opacity = vocab.entries.length ? '1' : '0.6';
+  for (const e of items) {
+    const row = document.createElement('div');
+    row.className = 'dict-item';
+    row.innerHTML =
+      '<div class="dict-main"><strong>' + escapeHTML(e.term) + '</strong>' +
+      (e.meaning ? '<span>' + escapeHTML(e.meaning) + '</span>' : '<span class="dict-no-meaning">arti belum diisi</span>') +
+      (e.variants && e.variants.length ? '<small>varian: ' + escapeHTML(e.variants.join(', ')) + '</small>' : '') +
+      '</div>' +
+      '<button class="mini-btn danger dict-del">Hapus</button>';
+    row.querySelector('.dict-del').addEventListener('click', () => {
+      vocab.entries = vocab.entries.filter(x => x.id !== e.id);
+      saveVocab(); refreshVocabUI();
+    });
+    dictList.appendChild(row);
+  }
+  $('#dict-count').textContent = vocab.entries.length + ' istilah tersimpan';
+}
+
+// ─── Sinkronisasi seluruh UI vocab ───
+function refreshVocabUI() {
+  const total = vocab.entries.length, review = vocab.pending.length;
+  $('#vocab-total').textContent = total;
+  const badge = $('#vocab-review-badge');
+  badge.hidden = review === 0;
+  badge.textContent = review;
+  $('#tab-count-review').textContent = review;
+  $('#tab-count-dict').textContent = total;
+  renderReview();
+  renderDict();
+}
+
+// ─── Event: buka/tutup, tabs ───
+$('#btn-open-vocab').addEventListener('click', openVocab);
+$('#btn-close-vocab').addEventListener('click', closeVocab);
+vocabModal.addEventListener('click', (e) => { if (e.target === vocabModal) closeVocab(); });
+$$('.vocab-tab').forEach(tab => tab.addEventListener('click', () => {
+  $$('.vocab-tab').forEach(t => { const on = t === tab; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
+  $('#pane-review').hidden = tab.dataset.tab !== 'review';
+  $('#pane-dict').hidden = tab.dataset.tab !== 'dict';
+  $('#pane-pack').hidden = tab.dataset.tab !== 'pack';
+}));
+$('#btn-flag-raw').addEventListener('mousedown', (e) => e.preventDefault());
+$('#btn-flag-result').addEventListener('mousedown', (e) => e.preventDefault());
+$('#btn-flag-raw').addEventListener('click', flagSelection);
+$('#btn-flag-result').addEventListener('click', flagSelection);
+// segarkan badge kamus saat pertama load
+refreshVocabUI();
+dictSearch.addEventListener('input', renderDict);
+
+// ─── Impor paket CS Degree ───
+$('#btn-import-cs-pack').addEventListener('click', async () => {
+  const btn = $('#btn-import-cs-pack');
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/vocab/pack');
+    const pack = await resp.json();
+    const added = addEntriesToDict(pack.entries, 'cs-pack');
+    toast(added > 0 ? ('🎓 Paket CS Degree dimuat: ' + added + ' istilah baru di kamusmu') : 'Paket CS Degree sudah ada di kamusmu');
+  } catch (err) {
+    toast('Gagal memuat paket: ' + err.message);
+  } finally { btn.disabled = false; }
+});
+$('#btn-download-pack').addEventListener('click', async () => {
+  try {
+    const resp = await fetch('/api/vocab/pack');
+    const pack = await resp.json();
+    const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'suarateks-cs-degree-pack.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) { toast('Gagal mengunduh paket: ' + err.message); }
+});
+
+// ─── Ekspor / impor kamus pengguna ───
+$('#btn-export-vocab').addEventListener('click', () => {
+  if (!vocab.entries.length) return toast('Kamus masih kosong');
+  const data = { app: 'suarateks-vocab', version: 1, exportedAt: new Date().toISOString(), entries: vocab.entries };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'suarateks-kamus-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  toast('Kamus diekspor (' + vocab.entries.length + ' istilah)');
+});
+$('#btn-import-vocab').addEventListener('click', () => $('#import-vocab-file').click());
+$('#import-vocab-file').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const entries = Array.isArray(data) ? data : data.entries;
+    if (!Array.isArray(entries)) throw new Error('format tidak dikenal — butuh array "entries"');
+    const added = addEntriesToDict(entries, 'import');
+    toast('Kamus diimpor: ' + added + ' istilah baru (' + (entries.length - added) + ' duplikat dilewati)');
+  } catch (err) { toast('Impor gagal: ' + err.message); }
+});
+$('#btn-clear-vocab').addEventListener('click', () => {
+  if (!window.confirm('Hapus SEMUA kosakata di kamus (' + vocab.entries.length + ' istilah)? Antrean review ikut dihapus.')) return;
+  vocab = { entries: [], pending: [] };
+  saveVocab(); refreshVocabUI();
+  toast('Kamus dikosongkan');
+});
+
+// ─── Auto-tandai segmen [kurang jelas] hasil AI ───
+function autoFlagUnclearSegments(corrected) {
+  const matches = String(corrected || '').match(/\[kurang jelas[^\]]*\]/gi) || [];
+  let added = 0;
+  for (const m of new Set(matches)) {
+    const term = m.replace(/^\[kurang jelas:?\s*/i, '').replace(/\]$/, '').trim();
+    if (addPendingVocabSilent(term || m)) added++;
+  }
+  if (added > 0) toast('⚑ ' + added + ' istilah ditandai otomatis dari hasil AI — lihat 📖 Kosakata');
+}
+function addPendingVocabSilent(term) {
+  const t = String(term || '').trim();
+  if (!t || t.length > 80) return false;
+  if (vocabKeySet().has(normTerm(t))) return false;
+  vocab.pending.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), term: t, source: 'asr', addedAt: Date.now() });
+  saveVocab(); refreshVocabUI();
+  return true;
+}

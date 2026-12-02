@@ -70,3 +70,39 @@ test('tanggal & bulan dikapitalisasi', () => {
   assert.match(r.corrected, /Desember/);
   assert.match(r.corrected, /Jakarta/);
 });
+
+test('istilah CS degree: varian ASR diperbaiki (minterm/maxterm/k map)', () => {
+  const r = improveLocal('min term dari fungsi ini tuh max term nya ada 5 terus kita bisa pake k map', { mode: 'rapi' });
+  assert.match(r.corrected, /[Mm]interm/);
+  assert.match(r.corrected, /maxterm/);
+  assert.match(r.corrected, /Karnaugh map/);
+});
+
+test('akronim CS dikapitalisasi (dnf → DNF, de morgan → De Morgan)', () => {
+  const r = improveLocal('fungsi ini bisa ditulis dalam dnf atau cnf terus kita buktikan pakai de morgan', { mode: 'rapi' });
+  assert.match(r.corrected, /DNF/);
+  assert.match(r.corrected, /CNF/);
+  assert.match(r.corrected, /De Morgan/);
+});
+
+test('kode campuran + istilah CS: algoritma dijkstra & priority queue', () => {
+  const r = improveLocal('algoritma dijkstra pakai priority queue kompleksitasnya big o n log n', { mode: 'rapi' });
+  assert.match(r.corrected, /Dijkstra/i);
+  assert.match(r.corrected, /Big-O/);
+});
+
+test('kamus personal: varian pengguna dipetakan ke istilah miliknya', () => {
+  const r = improveLocal('aku pake willajax buat query data', {
+    mode: 'rapi',
+    vocab: [{ term: 'WillAjax', variants: ['willajax', 'will ajax'], meaning: 'library query internal' }],
+  });
+  assert.match(r.corrected, /WillAjax/);
+});
+
+test('kamus personal: istilah pengguna dipertahankan apa adanya', () => {
+  const r = improveLocal('cek paket mintermaxx terbaru', {
+    mode: 'rapi',
+    vocab: [{ term: 'MinterMaxx', variants: ['minter maxx'], meaning: 'paket internal' }],
+  });
+  assert.match(r.corrected, /mintermaxx|MinterMaxx/i); // tidak dirusak otak lokal
+});
