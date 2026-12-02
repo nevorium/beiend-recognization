@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SuaraTeks — Dikte Pintar Indonesia &amp; Inggris</title>
+<meta name="description" content="Bicara, langsung jadi tulisan rapi. Speech-to-text bilingual Indonesia–Inggris dengan otak AI: memahami konteks, menormalkan slang, memperbaiki draft sebelum dikirim.">
+<link rel="icon" type="image/png" href="/assets/logo-192.png">
+<meta name="theme-color" content="#0b0f1a">
+<style>
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2'); }
+</style>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<!-- ═══════════ TOPBAR ═══════════ -->
+<header class="topbar">
+  <div class="brand">
+    <img src="/assets/logo-192.png" alt="Logo SuaraTeks" width="44" height="44" class="brand-logo">
+    <div>
+      <div class="brand-name">SuaraTeks <span class="brand-badge">AI</span></div>
+      <div class="brand-tag">Dikte pintar · Indonesia ⇄ Inggris</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="status-pills">
+      <span class="pill" id="pill-stt" title="Mesin pengenalan suara aktif"><i class="dot dot-green"></i><span id="pill-stt-text">Web Speech</span></span>
+      <span class="pill" id="pill-brain" title="Otak penyunting aktif"><i class="dot dot-violet"></i><span id="pill-brain-text">Otak Lokal</span></span>
+    </div>
+    <button class="icon-btn" id="btn-settings" aria-label="Buka pengaturan" title="Pengaturan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════ MAIN LAYOUT ═══════════ -->
+<main class="layout">
+
+  <!-- ───────── STUDIO (kiri) ───────── -->
+  <section class="studio">
+
+    <!-- Toolbar bahasa -->
+    <div class="toolbar card">
+      <div class="toolbar-group">
+        <span class="toolbar-label">Bahasa</span>
+        <div class="segmented" role="radiogroup" aria-label="Pilih bahasa" id="seg-language">
+          <button class="seg active" data-lang="auto" role="radio" aria-checked="true">🌐 Otomatis</button>
+          <button class="seg" data-lang="id" role="radio" aria-checked="false">🇮🇩 Indonesia</button>
+          <button class="seg" data-lang="en" role="radio" aria-checked="false">🇬🇧 English</button>
+        </div>
+      </div>
+      <div class="toolbar-group toolbar-toggles">
+        <label class="switch" title="Ucapkan &quot;titik&quot;, &quot;koma&quot;, &quot;tanda tanya&quot;, &quot;baris baru&quot;, &quot;paragraf baru&quot; — akan diubah jadi tanda baca">
+          <input type="checkbox" id="toggle-voice-commands">
+          <span class="track"></span>
+          <span class="switch-label">Perintah suara</span>
+        </label>
+        <label class="switch" title="Langsung rapikan teks setelah berhenti bicara">
+          <input type="checkbox" id="toggle-auto-improve" checked>
+          <span class="track"></span>
+          <span class="switch-label">Rapikan otomatis</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Mic zone -->
+    <div class="mic-zone card">
+      <canvas id="waveform" height="96" aria-hidden="true"></canvas>
+      <button class="mic-btn" id="mic-btn" aria-label="Mulai atau berhenti merekam" aria-pressed="false">
+        <span class="mic-pulse"></span>
+        <svg class="mic-icon" id="mic-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="8.5" y1="21.5" x2="15.5" y2="21.5"/></svg>
+        <svg class="mic-icon hidden" id="mic-icon-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="7.5" y="7.5" width="9" height="9" rx="2"/></svg>
+      </button>
+      <div class="mic-status">
+        <span class="rec-badge hidden" id="rec-badge"><span class="rec-dot"></span>MEREKAM</span>
+        <div class="mic-hint" id="mic-hint">Klik mikrofon lalu bicara</div>
+        <div class="mic-timer" id="mic-timer">00:00</div>
+      </div>
+      <div class="mic-caption">Tekan <kbd>Spasi</kbd> untuk mulai / berhenti</div>
+    </div>
+
+    <!-- Panels -->
+    <div class="panels">
+
+      <!-- Transkrip mentah -->
+      <article class="panel card panel-raw">
+        <header class="panel-head">
+          <h2><span class="panel-step">1</span>Transkrip Mentah</h2>
+          <div class="panel-actions">
+            <button class="mini-btn" id="btn-sample" title="Isi dengan contoh dikte untuk mencoba">Contoh</button>
+            <button class="mini-btn" id="btn-clear" title="Bersihkan transkrip">Bersihkan</button>
+            <button class="mini-btn" id="btn-copy-raw" title="Salin transkrip mentah">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              Salin
+            </button>
+          </div>
+        </header>
+        <div class="panel-body">
+          <div class="raw-text" id="raw-text" contenteditable="true" spellcheck="false"
+               data-placeholder="Hasil bicara akan tampil di sini…&#10;&#10;Contoh: “eee jadi gue tadi udah ngirim emailnya ke client tapi belum dibales kayaknya”"></div>
+          <div class="interim-line" id="interim-line"></div>
+        </div>
+        <footer class="panel-foot"><span id="raw-stats">0 kata · 0 karakter</span><span id="stt-label">Web Speech API (browser)</span></footer>
+      </article>
+
+      <!-- Arrow divider -->
+      <div class="panel-arrow" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+      </div>
+
+      <!-- Hasil rapi -->
+      <article class="panel card panel-result">
+        <header class="panel-head">
+          <h2><span class="panel-step step-ai">2</span>Hasil Rapi <span class="sparkle">✦</span></h2>
+          <div class="panel-actions">
+            <span class="provider-badge" id="provider-badge" hidden>Otak Lokal</span>
+            <button class="mini-btn" id="btn-copy-result" title="Salin hasil akhir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              Salin
+            </button>
+            <button class="mini-btn" id="btn-download" title="Unduh sebagai .txt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+              .txt
+            </button>
+          </div>
+        </header>
+
+        <div class="warn-banner" id="warn-banner" hidden></div>
+
+        <div class="panel-body">
+          <div class="result-skeleton" id="result-skeleton" hidden>
+            <span></span><span></span><span></span><span class="short"></span>
+          </div>
+          <div class="result-text empty" id="result-text" data-placeholder="Hasil akhir — rapi, baku, dan siap kirim — akan muncul di sini."></div>
+          <div class="brain-notes" id="brain-notes" hidden>
+            <div class="brain-notes-title">✦ Yang dikerjakan otak:</div>
+            <ul id="brain-notes-list"></ul>
+          </div>
+        </div>
+
+        <footer class="panel-foot result-foot">
+          <div class="confidence" id="confidence-wrap" hidden title="Estimasi keyakinan model terhadap hasil">
+            <span>Keyakinan</span>
+            <div class="confidence-bar"><div class="confidence-fill" id="confidence-fill"></div></div>
+            <strong id="confidence-value">–</strong>
+          </div>
+          <span id="result-stats">0 kata</span>
+        </footer>
+      </article>
+    </div>
+
+    <div class="studio-cta">
+      <button class="btn-primary" id="btn-improve">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6a2 2 0 0 0 1.3 1.3L19.8 11l-4.6 1.9a2 2 0 0 0-1.3 1.3L12 18.8l-1.9-4.6a2 2 0 0 0-1.3-1.3L4.2 11l4.6-2.1a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+        Rapikan dengan Otak
+      </button>
+    </div>
+  </section>
+
+  <!-- ───────── RAIL (kanan) ───────── -->
+  <aside class="rail">
+
+    <!-- Mode tulisan -->
+    <div class="card rail-card">
+      <h3 class="rail-title">Mode Tulisan</h3>
+      <div class="mode-list" id="mode-list" role="radiogroup" aria-label="Pilih mode tulisan"></div>
+    </div>
+
+    <!-- Riwayat -->
+    <div class="card rail-card history-card">
+      <div class="history-head">
+        <h3 class="rail-title">Riwayat</h3>
+        <button class="mini-btn danger" id="btn-clear-history" title="Hapus semua riwayat">Hapus</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+      <div class="history-empty" id="history-empty">Belum ada riwayat.<br>Hasil dikte akan tersimpan otomatis di perangkat ini.</div>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span>🔒 Audio &amp; teks diproses di perangkatmu — kecuali kamu mengaktifkan API online di Pengaturan.</span>
+  <span class="foot-right"><kbd>Spasi</kbd> bicara · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> rapikan · <kbd>Esc</kbd> tutup pengaturan</span>
+</footer>
+
+<!-- ═══════════ MODAL PENGATURAN ═══════════ -->
+<div class="modal-backdrop" id="settings-modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal card">
+    <header class="modal-head">
+      <h2 id="settings-title">Pengaturan</h2>
+      <button class="icon-btn" id="btn-close-settings" aria-label="Tutup pengaturan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </header>
+
+    <div class="modal-body">
+
+      <!-- STT -->
+      <section class="settings-section">
+        <h4>🎙️ Pengenalan Suara (STT)</h4>
+        <div class="radio-cards" id="stt-mode-cards">
+          <label class="radio-card"><input type="radio" name="stt-mode" value="webspeech" checked>
+            <div><strong>Web Speech (bawaan browser)</strong><span>Gratis, tanpa API key, langsung jalan. Bagus untuk Indonesia &amp; Inggris. Butuh Chrome/Edge.</span></div>
+          </label>
+          <label class="radio-card"><input type="radio" name="stt-mode" value="whisper">
+            <div><strong>Whisper API (online — akurasi maksimal)</strong><span>OpenAI <code>gpt-4o-transcribe</code>, Groq <code>whisper-large-v3-turbo</code> (gratis &amp; cepat), atau endpoint Whisper sendiri. Terkuat untuk slang + campuran bahasa.</span></div>
+          </label>
+        </div>
+
+        <div class="api-fields" id="stt-api-fields" hidden>
+          <label class="field"><span>Penyedia</span>
+            <select id="stt-provider">
+              <option value="groq">Groq — whisper-large-v3 (disarankan, ada tier gratis)</option>
+              <option value="openai">OpenAI — gpt-4o-transcribe</option>
+              <option value="custom">Kustom (OpenAI-compatible / self-host)</option>
+            </select>
+          </label>
+          <label class="field"><span>API Key</span>
+            <input type="password" id="stt-api-key" placeholder="sk-… / gsk_… (tersimpan hanya di browser ini)" autocomplete="off">
+          </label>
+          <div class="field-row" id="stt-custom-row" hidden>
+            <label class="field grow"><span>Base URL</span><input type="text" id="stt-base-url" placeholder="http://localhost:8080/v1"></label>
+            <label class="field"><span>Model</span><input type="text" id="stt-model" placeholder="whisper-1"></label>
+          </div>
+          <p class="field-hint">Key hanya disimpan di localStorage browsermu dan dikirim langsung ke penyedia lewat server SuaraTeks — tidak pernah dicatat. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Ambil key Groq gratis →</a></p>
+        </div>
+      </section>
+
+      <!-- BRAIN -->
+      <section class="settings-section">
+        <h4>🧠 Otak Penyunting</h4>
+        <div class="radio-cards" id="brain-mode-cards">
+          <label class="radio-card"><input type="radio" name="brain-mode" value="local" checked>
+            <div><strong>Otak Lokal (offline, tanpa key)</strong><span>Korektor kontekstual: slang ID/EN, filler words, tanda baca, kapitalisasi, istilah teknis. Instan &amp; privat.</span></div>
+          </label>
+          <label class="radio-card"><input type="radio" name="brain-mode" value="llm">
+            <div><strong>LLM (online — pemahaman konteks penuh)</strong><span>GPT / Llama / model OpenAI-compatible apa pun. Memahami konteks terdalam, menulis ulang paling natural, bisa diminta ringkas &amp; poin-poin.</span></div>
+          </label>
+        </div>
+
+        <div class="api-fields" id="brain-api-fields" hidden>
+          <div class="preset-row" id="brain-presets">
+            <span>Preset:</span>
+            <button class="chip-btn" data-base="https://api.groq.com/openai/v1" data-model="llama-3.3-70b-versatile" data-name="Groq · Llama 3.3 70B">Groq · Llama 3.3 70B</button>
+            <button class="chip-btn" data-base="https://api.openai.com/v1" data-model="gpt-4o-mini" data-name="OpenAI · GPT-4o mini">OpenAI · GPT-4o mini</button>
+            <button class="chip-btn" data-base="https://openrouter.ai/api/v1" data-model="meta-llama/llama-3.3-70b-instruct" data-name="OpenRouter · Llama 3.3 70B">OpenRouter</button>
+            <button class="chip-btn" data-base="http://localhost:11434/v1" data-model="llama3.1" data-name="Ollama lokal">Ollama lokal</button>
+          </div>
+          <label class="field"><span>Nama (opsional)</span><input type="text" id="brain-name" placeholder="Groq · Llama 3.3 70B"></label>
+          <label class="field"><span>Base URL</span><input type="text" id="brain-base-url" placeholder="https://api.groq.com/openai/v1"></label>
+          <div class="field-row">
+            <label class="field grow"><span>Model</span><input type="text" id="brain-model" placeholder="llama-3.3-70b-versatile"></label>
+          </div>
+          <label class="field"><span>API Key</span><input type="password" id="brain-api-key" placeholder="sk-… / gsk_…" autocomplete="off"></label>
+          <div class="test-row">
+            <button class="btn-secondary" id="btn-test-brain">Uji Koneksi Otak</button>
+            <span class="test-result" id="test-brain-result"></span>
+          </div>
+          <p class="field-hint">Bila LLM gagal, SuaraTeks otomatis fallback ke otak lokal dan memberitahumu.</p>
+        </div>
+      </section>
+
+      <div class="danger-zone">
+        <button class="btn-ghost-danger" id="btn-wipe-keys">Hapus semua API key tersimpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

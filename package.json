@@ -1,0 +1,34 @@
+{
+  "name": "suarateks",
+  "version": "1.0.0",
+  "description": "Dikte suara pintar bilingual Indonesia–Inggris: STT (Web Speech / Whisper) + otak AI yang memahami konteks, menormalkan slang, dan merapikan draft sebelum jadi teks final.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/brain.test.js",
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nevorium/beiend-recognization.git"
+  },
+  "keywords": [
+    "speech-to-text",
+    "whisper",
+    "bahasa-indonesia",
+    "voice-dictation",
+    "id-en",
+    "llm-editor"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/nevorium/beiend-recognization/issues"
+  },
+  "homepage": "https://github.com/nevorium/beiend-recognization#readme",
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "express": "^4.22.3"
+  }
+}
